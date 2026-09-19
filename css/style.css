@@ -729,6 +729,40 @@ blockquote {
   overflow-wrap: anywhere;
 }
 
+.blog-body hr {
+  border: 0;
+  border-top: 1px dashed var(--line);
+  margin: 18px 0;
+  max-width: 68ch;
+}
+
+.blog-body pre {
+  box-sizing: border-box;
+  margin: 12px 0 16px;
+  padding: 12px 14px;
+  overflow-x: auto;
+  background: #070b07;
+  border: 1px solid var(--line);
+  color: var(--phosphor);
+  font-family: var(--font-ui);
+  font-size: 12px;
+  line-height: 1.2;
+  white-space: pre;
+  tab-size: 4;
+  max-width: 100%;
+}
+
+.blog-body pre code {
+  display: block;
+  background: none;
+  border: 0;
+  padding: 0;
+  color: inherit;
+  font-size: inherit;
+  font-family: inherit;
+  white-space: inherit;
+}
+
 .blog-body img {
   display: block;
   width: min(100%, 420px);

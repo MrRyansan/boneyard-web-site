@@ -7,7 +7,8 @@ const BLOG_FEED_URL = "https://cyberspace.online/knightshadow/feed.xml";
 const BLOG_HOME_URL = "https://cyberspace.online/knightshadow/blog";
 
 const ALLOWED_TAGS = new Set([
-  "A", "B", "BLOCKQUOTE", "BR", "EM", "H3", "I", "IMG", "LI", "OL", "P", "STRONG", "UL",
+  "A", "B", "BLOCKQUOTE", "BR", "CODE", "EM", "H3", "HR", "I", "IMG",
+  "LI", "OL", "P", "PRE", "STRONG", "UL",
 ]);
 
 function escapeHtml(value) {
@@ -92,21 +93,45 @@ function formatDate(value) {
 }
 
 function formatInline(text) {
-  return String(text).replace(
+  const slots = [];
+  const stash = (html) => {
+    slots.push(html);
+    return `%%INL${slots.length - 1}%%`;
+  };
+
+  let s = String(text);
+  s = s.replace(/`([^`\n]+)`/g, (_, code) => stash(`<code>${escapeHtml(code)}</code>`));
+  s = s.replace(
+    /!\[([^\]]*)\]\((https?:\/\/[^)\s]+)\)/g,
+    (_, alt, url) => stash(`<img src="${escapeHtml(url)}" alt="${escapeHtml(alt)}">`)
+  );
+  s = s.replace(
     /\[([^\]]+)\]\((https?:\/\/[^)\s]+)\)/g,
     (_, label, url) => `<a href="${escapeHtml(url)}">${label}</a>`
   );
+  s = s.replace(/\*\*([^*]+)\*\*/g, "<strong>$1</strong>");
+  s = s.replace(/__([^_]+)__/g, "<strong>$1</strong>");
+  s = s.replace(/\*([^*]+)\*/g, "<em>$1</em>");
+  s = s.replace(/%%INL(\d+)%%/g, (_, i) => slots[Number(i)] || "");
+  return s;
+}
+
+function toMarkdown(raw) {
+  return String(raw || "")
+    .replace(/<\/?p>/gi, "\n")
+    .replace(/<br\s*\/?>/gi, "\n");
 }
 
 function formatBody(raw) {
-  let text = String(raw || "");
-  text = text.replace(/!\[([^\]]*)\]\((https?:\/\/[^)\s]+)\)/g, "\n\nIMG:$2|$1\n\n");
-  text = formatInline(text);
-  text = text.replace(/<\/?p>/gi, "\n");
-  text = text.replace(/<br\s*\/?>/gi, "\n");
+  const fences = [];
+  let text = toMarkdown(raw).replace(/```[^\n]*\n([\s\S]*?)```/g, (_, code) => {
+    fences.push(code.replace(/\n$/, ""));
+    return `\n\n%%FENCE${fences.length - 1}%%\n\n`;
+  });
 
   const out = [];
   let list = null;
+  let quote = null;
 
   const flushList = () => {
     if (!list) return;
@@ -114,53 +139,79 @@ function formatBody(raw) {
     list = null;
   };
 
+  const flushQuote = () => {
+    if (!quote) return;
+    out.push(`<blockquote>${quote.map((line) => `<p>${line}</p>`).join("")}</blockquote>`);
+    quote = null;
+  };
+
+  const flushBlocks = () => {
+    flushList();
+    flushQuote();
+  };
+
   const startList = (type) => {
+    flushQuote();
     if (!list || list.type !== type) {
       flushList();
       list = { type, items: [] };
     }
   };
 
-  text.split("\n").forEach((line) => {
-    line = line.trim();
+  text.split("\n").forEach((rawLine) => {
+    const fence = rawLine.trim().match(/^%%FENCE(\d+)%%$/);
+    if (fence) {
+      flushBlocks();
+      out.push(`<pre><code>${escapeHtml(fences[Number(fence[1])] || "")}</code></pre>`);
+      return;
+    }
+
+    const line = rawLine.trim();
     if (!line) {
-      flushList();
+      flushBlocks();
       return;
     }
 
-    const image = line.match(/^IMG:(https?:\/\/[^|]+)\|(.*)$/);
-    if (image) {
-      flushList();
-      out.push(`<p><img src="${image[1]}" alt="${escapeHtml(image[2])}"></p>`);
+    if (/^(-{3,}|\*{3,}|_{3,})$/.test(line)) {
+      flushBlocks();
+      out.push("<hr>");
       return;
     }
 
-    const heading = line.match(/^#{2,3}\s+(.+)$/);
+    const heading = line.match(/^#{1,3}\s+(.+)$/);
     if (heading) {
+      flushBlocks();
+      out.push(`<h3>${formatInline(heading[1])}</h3>`);
+      return;
+    }
+
+    const quoted = line.match(/^>\s?(.*)$/);
+    if (quoted) {
       flushList();
-      out.push(`<h3>${heading[1]}</h3>`);
+      if (!quote) quote = [];
+      quote.push(formatInline(quoted[1]));
       return;
     }
 
     const bullet = line.match(/^[-*]\s+(.+)$/);
     if (bullet) {
       startList("ul");
-      list.items.push(bullet[1]);
+      list.items.push(formatInline(bullet[1]));
       return;
     }
 
     const numbered = line.match(/^\d+\.\s+(.+)$/);
     if (numbered) {
       startList("ol");
-      list.items.push(numbered[1]);
+      list.items.push(formatInline(numbered[1]));
       return;
     }
 
-    flushList();
-    out.push(`<p>${line}</p>`);
+    flushBlocks();
+    out.push(`<p>${formatInline(line)}</p>`);
   });
 
-  flushList();
+  flushBlocks();
   return sanitizeHtml(out.join(""));
 }
 
