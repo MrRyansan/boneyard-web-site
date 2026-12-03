@@ -1007,3 +1007,52 @@ blockquote .section-photo img {
     display: none;
   }
 }
+
+/* Maintenance landing (index.html during SITE_MAINTENANCE) */
+.maintenance-body {
+  min-height: 100vh;
+}
+
+.maintenance-crt {
+  min-height: 100vh;
+  display: flex;
+  flex-direction: column;
+}
+
+.maintenance-content {
+  flex: 1;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 2rem 1.25rem 3rem;
+  max-width: 42rem;
+  margin: 0 auto;
+  width: 100%;
+}
+
+.maintenance-page {
+  text-align: center;
+}
+
+.maintenance-ascii {
+  font-size: clamp(8px, 1.8vw, 11px);
+  line-height: 1.15;
+  margin: 0 auto 1.5rem;
+  color: var(--phosphor-dim);
+}
+
+.maintenance-lede {
+  max-width: 36ch;
+  margin-left: auto;
+  margin-right: auto;
+}
+
+.maintenance-note {
+  margin-top: 2rem;
+  color: var(--bone-dim);
+  font-size: 0.9rem;
+}
+
+.maintenance-status {
+  margin-top: auto;
+}
